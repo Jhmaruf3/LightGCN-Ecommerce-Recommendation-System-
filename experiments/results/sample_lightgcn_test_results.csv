@@ -1,0 +1,2 @@
+experiment,split,k,recall,ndcg,n_users,checkpoint,checkpoint_epoch,embedding_dim,n_layers,evaluated_at
+sample_lightgcn,test,20,0.489444,0.201578,300,D:\Graduation\LightGCN-Ecommerce\saved_models\sample_lightgcn_best.pt,21,64,3,2026-12-15T15:50:29

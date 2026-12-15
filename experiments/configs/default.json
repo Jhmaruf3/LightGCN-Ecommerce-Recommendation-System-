@@ -1,0 +1,17 @@
+{
+  "validation_ratio": 0.1,
+  "min_user_interactions": 1,
+  "min_item_interactions": 1,
+  "seed": 42,
+  "embedding_dim": 64,
+  "n_layers": 3,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "batch_size": 2048,
+  "epochs": 100,
+  "early_stopping_patience": null,
+  "top_k": 20,
+  "eval_batch_size": 512,
+  "device": "auto",
+  "experiment_name": "lightgcn"
+}

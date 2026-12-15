@@ -1,0 +1,35 @@
+{
+  "dataset": "sample",
+  "num_users": 300,
+  "num_items": 250,
+  "splits": {
+    "train": {
+      "users": 300,
+      "interactions": 3948
+    },
+    "valid": {
+      "users": 300,
+      "interactions": 307
+    },
+    "test": {
+      "users": 300,
+      "interactions": 582
+    }
+  },
+  "validation_ratio": 0.1,
+  "min_user_interactions": 1,
+  "min_item_interactions": 1,
+  "seed": 42,
+  "density": 0.06449333333333333,
+  "duplicates_removed": 0,
+  "invalid_records_skipped": 0,
+  "blank_lines_skipped": 0,
+  "filtering": {
+    "removed_users": 0,
+    "removed_items": 0,
+    "removed_interactions": 0
+  },
+  "test_interactions_dropped": 0,
+  "mapping_source": "original ids from user_list.txt + item_list.txt",
+  "split_strategy": "Per-user random holdout of raw train.txt (10% validation, at least 1 item per user, seed=42); raw test.txt is kept as the held-out test split."
+}

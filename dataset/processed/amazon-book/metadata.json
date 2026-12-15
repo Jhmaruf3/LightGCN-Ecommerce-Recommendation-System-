@@ -1,0 +1,35 @@
+{
+  "dataset": "amazon-book",
+  "num_users": 52643,
+  "num_items": 91599,
+  "splits": {
+    "train": {
+      "users": 52643,
+      "interactions": 2167218
+    },
+    "valid": {
+      "users": 52643,
+      "interactions": 213512
+    },
+    "test": {
+      "users": 52639,
+      "interactions": 603378
+    }
+  },
+  "validation_ratio": 0.1,
+  "min_user_interactions": 1,
+  "min_item_interactions": 1,
+  "seed": 42,
+  "density": 0.0006188468344849981,
+  "duplicates_removed": 0,
+  "invalid_records_skipped": 0,
+  "blank_lines_skipped": 0,
+  "filtering": {
+    "removed_users": 0,
+    "removed_items": 0,
+    "removed_interactions": 0
+  },
+  "test_interactions_dropped": 0,
+  "mapping_source": "original ids from user_list.txt + item_list.txt",
+  "split_strategy": "Per-user random holdout of raw train.txt (10% validation, at least 1 item per user, seed=42); raw test.txt is kept as the held-out test split."
+}

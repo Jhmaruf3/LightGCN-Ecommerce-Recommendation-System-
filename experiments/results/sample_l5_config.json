@@ -1,0 +1,22 @@
+{
+  "raw_data_dir": "D:\\Graduation\\LightGCN-Ecommerce\\dataset\\sample",
+  "processed_data_dir": "D:\\Graduation\\LightGCN-Ecommerce\\dataset\\processed\\sample",
+  "saved_models_dir": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models",
+  "results_dir": "D:\\Graduation\\LightGCN-Ecommerce\\experiments\\results",
+  "figures_dir": "D:\\Graduation\\LightGCN-Ecommerce\\experiments\\figures",
+  "validation_ratio": 0.1,
+  "min_user_interactions": 1,
+  "min_item_interactions": 1,
+  "seed": 42,
+  "embedding_dim": 64,
+  "n_layers": 5,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "batch_size": 64,
+  "epochs": 20,
+  "early_stopping_patience": null,
+  "top_k": 20,
+  "eval_batch_size": 512,
+  "device": "auto",
+  "experiment_name": "sample_l5"
+}

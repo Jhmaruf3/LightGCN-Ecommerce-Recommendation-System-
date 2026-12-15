@@ -1,4 +1,3 @@
-
 # Python
 __pycache__/
 *.py[cod]
@@ -20,8 +19,9 @@ htmlcov/
 # Logs
 *.log
 
-# Machine learning checkpoints
-models/checkpoints/
+# Model checkpoints (regenerate with: python main.py train)
+saved_models/*
+!saved_models/.gitkeep
 
-# Large raw datasets
-data/raw/
+# Large raw datasets (download separately, see README)
+dataset/raw/
