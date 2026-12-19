@@ -1,0 +1,106 @@
+{
+  "lightgcn": {
+    "model_type": "lightgcn",
+    "status": "ok",
+    "hyperparameters": {
+      "embedding_dim": 128
+    },
+    "tuning_budget": {
+      "epochs": 4,
+      "batch_size": 32768,
+      "samples_per_user": 4,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "n_layers": 3,
+      "eval_batch_size": 256
+    },
+    "valid_recall": 0.0010384425047828896,
+    "valid_ndcg": 0.000656276621321114,
+    "k": 20,
+    "candidate_index": 2,
+    "experiment": "tune_lightgcn_02",
+    "checkpoint_path": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models\\tuning\\tune_lightgcn_02_best.pt",
+    "tuning_seconds": 688.8814450000064,
+    "error": null
+  },
+  "_meta": {
+    "dataset": "amazon-book",
+    "processed_data_dir": "D:\\Graduation\\LightGCN-Ecommerce\\dataset\\processed\\amazon-book",
+    "num_users": 52643,
+    "num_items": 91599,
+    "top_k": 20,
+    "selection_rule": "max validation Recall@K, validation NDCG@K as tie-break",
+    "test_split_used": false,
+    "seed": 42,
+    "started_at": "2026-12-17T16:29:52",
+    "updated_at": "2026-12-17T17:08:01",
+    "tuning_results_csv": "D:\\Graduation\\LightGCN-Ecommerce\\experiments\\results\\tuning_results.csv"
+  },
+  "mf_bpr": {
+    "model_type": "mf_bpr",
+    "status": "ok",
+    "hyperparameters": {
+      "embedding_dim": 128
+    },
+    "tuning_budget": {
+      "epochs": 12,
+      "batch_size": 8192,
+      "samples_per_user": 4,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "eval_batch_size": 256
+    },
+    "valid_recall": 0.0003619672970737056,
+    "valid_ndcg": 0.00017978529255435443,
+    "k": 20,
+    "candidate_index": 2,
+    "experiment": "tune_mf_bpr_02",
+    "checkpoint_path": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models\\tuning\\tune_mf_bpr_02_best.pt",
+    "tuning_seconds": 302.0372556000075,
+    "error": null
+  },
+  "ngcf": {
+    "model_type": "ngcf",
+    "status": "ok",
+    "hyperparameters": {
+      "embedding_dim": 64,
+      "n_layers": 3,
+      "ngcf_dropout": 0.1
+    },
+    "tuning_budget": {
+      "epochs": 4,
+      "batch_size": 32768,
+      "samples_per_user": 4,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "ngcf_dropout": 0.1,
+      "eval_batch_size": 256
+    },
+    "valid_recall": 0.03706456935995994,
+    "valid_ndcg": 0.020412882796768766,
+    "k": 20,
+    "candidate_index": 1,
+    "experiment": "tune_ngcf_01",
+    "checkpoint_path": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models\\tuning\\tune_ngcf_01_best.pt",
+    "tuning_seconds": 991.5504212999949,
+    "error": null
+  },
+  "item_knn": {
+    "model_type": "item_knn",
+    "status": "ok",
+    "hyperparameters": {
+      "knn_k_neighbors": 20
+    },
+    "tuning_budget": {
+      "eval_batch_size": 256
+    },
+    "valid_recall": 0.18118400098827295,
+    "valid_ndcg": 0.12127949384199922,
+    "k": 20,
+    "candidate_index": 0,
+    "experiment": "tune_item_knn_00",
+    "checkpoint_path": "",
+    "tuning_seconds": 305.8417088999995,
+    "error": null
+  }
+}

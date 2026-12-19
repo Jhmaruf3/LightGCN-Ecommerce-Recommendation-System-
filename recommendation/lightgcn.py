@@ -23,6 +23,8 @@ import torch.nn as nn
 class LightGCN(nn.Module):
     """Light Graph Convolution Network for implicit-feedback recommendation."""
 
+    model_type = "lightgcn"
+
     def __init__(
         self,
         num_users: int,
@@ -90,14 +92,17 @@ class LightGCN(nn.Module):
         if adj.device != ego.device:
             adj = adj.to(ego.device)
 
-        # E^(0) followed by E^(1) .. E^(K); each step is one sparse matmul.
-        layer_embeddings = [ego]
+        # Uniform combination of all layers (no learnable layer weights).
+        # E^(0) followed by E^(1) .. E^(K), accumulated incrementally.  This
+        # is the same mean as ``torch.stack(layers, dim=1).mean(dim=1)`` but
+        # never materialises the (num_nodes, K + 1, d) stacked tensor (or its
+        # gradient), which on the full Amazon-Book graph is ~300 MB and does
+        # not fit in the memory available on a CPU-only machine.
+        total = ego
         for _ in range(self.n_layers):
             ego = torch.sparse.mm(adj, ego)
-            layer_embeddings.append(ego)
-
-        # Uniform combination of all layers (no learnable layer weights).
-        return torch.stack(layer_embeddings, dim=1).mean(dim=1)
+            total = total + ego
+        return total / (self.n_layers + 1)
 
     def get_user_item_embeddings(
         self, norm_adj: Optional[torch.Tensor] = None

@@ -1,0 +1,2 @@
+experiment,model_type,split,k,recall,ndcg,n_users,checkpoint,checkpoint_epoch,embedding_dim,n_layers,evaluated_at
+item_knn,item_knn,valid,20,0.181163,0.121265,52643,D:\Graduation\LightGCN-Ecommerce\saved_models\item_knn_best.pt,,0,0,2026-12-17T17:53:56

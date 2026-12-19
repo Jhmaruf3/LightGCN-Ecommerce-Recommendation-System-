@@ -1,0 +1,101 @@
+{
+  "lightgcn": {
+    "model_type": "lightgcn",
+    "status": "ok",
+    "hyperparameters": {
+      "embedding_dim": 128
+    },
+    "tuning_budget": {
+      "epochs": 3,
+      "batch_size": 128,
+      "samples_per_user": 2,
+      "lr": 0.01,
+      "weight_decay": 0.0001,
+      "n_layers": 3
+    },
+    "valid_recall": 0.43833333333333335,
+    "valid_ndcg": 0.14925641107519075,
+    "k": 20,
+    "candidate_index": 2,
+    "experiment": "sample_tune_lightgcn_02",
+    "checkpoint_path": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models\\tuning\\sample_tune_lightgcn_02_best.pt",
+    "tuning_seconds": 6.424994600005448,
+    "error": null
+  },
+  "mf_bpr": {
+    "model_type": "mf_bpr",
+    "status": "ok",
+    "hyperparameters": {
+      "embedding_dim": 64
+    },
+    "tuning_budget": {
+      "epochs": 10,
+      "batch_size": 128,
+      "samples_per_user": 1,
+      "lr": 0.01,
+      "weight_decay": 0.0001
+    },
+    "valid_recall": 0.11,
+    "valid_ndcg": 0.03544113678719362,
+    "k": 20,
+    "candidate_index": 1,
+    "experiment": "sample_tune_mf_bpr_01",
+    "checkpoint_path": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models\\tuning\\sample_tune_mf_bpr_01_best.pt",
+    "tuning_seconds": 0.5014192000089679,
+    "error": null
+  },
+  "ngcf": {
+    "model_type": "ngcf",
+    "status": "ok",
+    "hyperparameters": {
+      "embedding_dim": 64,
+      "n_layers": 3,
+      "ngcf_dropout": 0.1
+    },
+    "tuning_budget": {
+      "epochs": 3,
+      "batch_size": 128,
+      "samples_per_user": 2,
+      "lr": 0.01,
+      "weight_decay": 0.0001,
+      "ngcf_dropout": 0.1
+    },
+    "valid_recall": 0.4683333333333333,
+    "valid_ndcg": 0.1550766015699895,
+    "k": 20,
+    "candidate_index": 1,
+    "experiment": "sample_tune_ngcf_01",
+    "checkpoint_path": "D:\\Graduation\\LightGCN-Ecommerce\\saved_models\\tuning\\sample_tune_ngcf_01_best.pt",
+    "tuning_seconds": 1.4607789999863598,
+    "error": null
+  },
+  "item_knn": {
+    "model_type": "item_knn",
+    "status": "ok",
+    "hyperparameters": {
+      "knn_k_neighbors": 20
+    },
+    "tuning_budget": {},
+    "valid_recall": 0.45166666666666666,
+    "valid_ndcg": 0.1505776606365023,
+    "k": 20,
+    "candidate_index": 0,
+    "experiment": "sample_tune_item_knn_00",
+    "checkpoint_path": "",
+    "tuning_seconds": 0.07971150000230409,
+    "error": null
+  },
+  "_meta": {
+    "dataset": "sample",
+    "processed_data_dir": "D:\\Graduation\\LightGCN-Ecommerce\\dataset\\processed\\sample",
+    "num_users": 300,
+    "num_items": 250,
+    "top_k": 20,
+    "selection_rule": "max validation Recall@K, validation NDCG@K as tie-break",
+    "test_split_used": false,
+    "seed": 42,
+    "started_at": "2026-12-17T16:26:13",
+    "updated_at": "2026-12-17T16:26:22",
+    "tuning_results_csv": "D:\\Graduation\\LightGCN-Ecommerce\\experiments\\results\\sample_tuning_results.csv"
+  }
+}

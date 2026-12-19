@@ -1,0 +1,2 @@
+experiment,model_type,split,k,recall,ndcg,n_users,checkpoint,checkpoint_epoch,embedding_dim,n_layers,evaluated_at
+sample_ngcf,ngcf,test,20,0.463889,0.213989,300,D:\Graduation\LightGCN-Ecommerce\saved_models\sample_ngcf_best.pt,5,64,3,2026-12-17T16:26:49

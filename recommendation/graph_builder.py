@@ -16,6 +16,7 @@ where ``R`` is the binary user-item interaction matrix built from the
 
 from __future__ import annotations
 
+import warnings
 from typing import Dict, Iterable, Mapping
 
 import numpy as np
@@ -115,6 +116,34 @@ def build_normalized_adjacency_numpy(
     )
 
 
+def build_bipartite_adjacency_with_self_loops(
+    interactions: Mapping[int, Iterable[int]],
+    num_users: int,
+    num_items: int,
+) -> sp.csr_matrix:
+    """Build ``A + I``: the bipartite adjacency with self-connections added."""
+    adjacency = build_bipartite_adjacency(interactions, num_users, num_items)
+    identity = sp.eye(adjacency.shape[0], format="csr", dtype=np.float32)
+    with_loops = (adjacency + identity).tocsr()
+    with_loops.sort_indices()
+    return with_loops
+
+
+def build_normalized_adjacency_with_self_loops_numpy(
+    interactions: Mapping[int, Iterable[int]],
+    num_users: int,
+    num_items: int,
+) -> sp.csr_matrix:
+    """Symmetric normalized Laplacian with self-loops ``D^-1/2 (A + I) D^-1/2``.
+
+    Used by NGCF, whose propagation keeps a self-connection at every layer
+    (contrast LightGCN, which uses ``A`` without self-connections).
+    """
+    return normalize_adjacency(
+        build_bipartite_adjacency_with_self_loops(interactions, num_users, num_items)
+    )
+
+
 def scipy_to_torch_sparse(matrix: sp.spmatrix, device=None) -> torch.Tensor:
     """Convert a scipy sparse matrix to a coalesced PyTorch sparse COO tensor."""
     coo = matrix.tocoo()
@@ -133,12 +162,72 @@ def scipy_to_torch_sparse(matrix: sp.spmatrix, device=None) -> torch.Tensor:
     return tensor.coalesce()
 
 
+def scipy_to_torch_sparse_csr(matrix: sp.spmatrix, device=None) -> torch.Tensor:
+    """Convert a scipy sparse matrix to a PyTorch sparse CSR tensor.
+
+    On CPU, ``torch.sparse.mm`` with a CSR tensor is noticeably faster than
+    with a COO tensor for the large bipartite graphs of Amazon-Book, while
+    the mathematical result (and gradients) are identical.
+    """
+    matrix = matrix.tocsr().astype(np.float32)
+    matrix.sort_indices()
+    crow = torch.from_numpy(matrix.indptr.astype(np.int64))
+    col = torch.from_numpy(matrix.indices.astype(np.int64))
+    values = torch.from_numpy(matrix.data.astype(np.float32))
+    if device is not None:
+        crow = crow.to(device)
+        col = col.to(device)
+        values = values.to(device)
+    with warnings.catch_warnings():
+        # PyTorch marks sparse CSR tensors as beta and warns on construction.
+        warnings.simplefilter("ignore", UserWarning)
+        tensor = torch.sparse_csr_tensor(
+            crow,
+            col,
+            values,
+            size=matrix.shape,
+            dtype=torch.float32,
+            device=device,
+        )
+    return tensor
+
+
+def _normalized_to_torch(normalized: sp.csr_matrix, device=None, layout: str = "coo") -> torch.Tensor:
+    if layout == "coo":
+        return scipy_to_torch_sparse(normalized, device=device)
+    if layout == "csr":
+        return scipy_to_torch_sparse_csr(normalized, device=device)
+    raise ValueError("layout must be 'coo' or 'csr'")
+
+
 def build_normalized_adjacency(
     interactions: Mapping[int, Iterable[int]],
     num_users: int,
     num_items: int,
     device=None,
+    *,
+    layout: str = "coo",
 ) -> torch.Tensor:
-    """Build ``A_hat`` directly as a PyTorch sparse tensor for propagation."""
+    """Build ``A_hat`` directly as a PyTorch sparse tensor for propagation.
+
+    ``layout`` selects the sparse storage: ``"coo"`` (default, the original
+    behaviour) or ``"csr"`` (faster CPU sparse matrix multiplication; the
+    result is numerically equivalent).
+    """
     normalized = build_normalized_adjacency_numpy(interactions, num_users, num_items)
-    return scipy_to_torch_sparse(normalized, device=device)
+    return _normalized_to_torch(normalized, device=device, layout=layout)
+
+
+def build_normalized_adjacency_with_self_loops(
+    interactions: Mapping[int, Iterable[int]],
+    num_users: int,
+    num_items: int,
+    device=None,
+    *,
+    layout: str = "coo",
+) -> torch.Tensor:
+    """Build NGCF's normalized adjacency ``D^-1/2 (A + I) D^-1/2`` as a tensor."""
+    normalized = build_normalized_adjacency_with_self_loops_numpy(
+        interactions, num_users, num_items
+    )
+    return _normalized_to_torch(normalized, device=device, layout=layout)

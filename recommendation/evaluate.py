@@ -1,6 +1,9 @@
-"""Full-ranking evaluation for LightGCN.
+"""Full-ranking evaluation for LightGCN (and, through the shared evaluator,
+for every other algorithm in the comparison).
 
-The same implementation is used for validation and test evaluation:
+The metric definitions and the batched full-ranking evaluation live in
+:mod:`recommendation.evaluation` and are shared by LightGCN, MF-BPR, ItemKNN
+and NGCF:
 
 * For every evaluated user all candidate items are scored (no sampled
   negatives) and the user's known history is excluded (masked to ``-inf``).
@@ -16,56 +19,31 @@ from __future__ import annotations
 
 import csv
 import logging
-import math
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import Dict, Iterable, Mapping, Optional
 
 import torch
 
 from .checkpoint import load_checkpoint
 from .config import Config
 from .data_loader import load_processed_dataset, merge_interactions
+from .evaluation.evaluator import embeddings_scorer, evaluate_ranking
+from .evaluation.metrics import ndcg_at_k, recall_at_k
 from .graph_builder import build_normalized_adjacency
 
 logger = logging.getLogger(__name__)
 
-
-# ---------------------------------------------------------------------------
-# Metric helpers (single user)
-# ---------------------------------------------------------------------------
-def recall_at_k(
-    ranked_items: Sequence[int], target_items: Iterable[int], k: int = 20
-) -> float:
-    """Recall@K for one user: fraction of target items found in the top-K list."""
-    targets = set(target_items)
-    if not targets:
-        return 0.0
-    top_k = list(ranked_items)[:k]
-    hits = sum(1 for item in top_k if item in targets)
-    return hits / len(targets)
-
-
-def ndcg_at_k(
-    ranked_items: Sequence[int], target_items: Iterable[int], k: int = 20
-) -> float:
-    """NDCG@K for one user with binary relevance."""
-    targets = set(target_items)
-    if not targets:
-        return 0.0
-
-    dcg = 0.0
-    for rank, item in enumerate(list(ranked_items)[:k], start=1):
-        if item in targets:
-            dcg += 1.0 / math.log2(rank + 1)
-
-    ideal_hits = min(len(targets), k)
-    idcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
-    return dcg / idcg if idcg > 0 else 0.0
+__all__ = [
+    "recall_at_k",
+    "ndcg_at_k",
+    "evaluate",
+    "evaluate_checkpoint",
+]
 
 
 # ---------------------------------------------------------------------------
-# Batched full-ranking evaluation
+# Batched full-ranking evaluation (delegates to the shared evaluator)
 # ---------------------------------------------------------------------------
 @torch.no_grad()
 def evaluate(
@@ -106,61 +84,21 @@ def evaluate(
     if device is not None and torch.device(device) != user_embeddings.device:
         user_embeddings = user_embeddings.to(device)
         item_embeddings = item_embeddings.to(device)
-    run_device = user_embeddings.device
-    item_embeddings_t = item_embeddings.t().contiguous()
 
-    # Only users with at least one held-out target contribute to the metrics.
-    eval_users = sorted(
-        user_id
-        for user_id, items in targets.items()
-        if items and 0 <= user_id < model.num_users
+    # Same full-ranking protocol and metric code as every other algorithm.
+    metrics = evaluate_ranking(
+        embeddings_scorer(user_embeddings, item_embeddings),
+        targets=targets,
+        history=history,
+        num_items=num_items,
+        k=k,
+        batch_size=batch_size,
+        num_users=model.num_users,
     )
-    if not eval_users:
-        if was_training:
-            model.train()
-        return {"recall": 0.0, "ndcg": 0.0, "k": int(k), "n_users": 0}
-
-    top_k = min(k, num_items)
-    total_recall = 0.0
-    total_ndcg = 0.0
-    n_evaluated = 0
-
-    for start in range(0, len(eval_users), batch_size):
-        batch_users = eval_users[start : start + batch_size]
-        user_index = torch.as_tensor(batch_users, dtype=torch.long, device=run_device)
-
-        # Scores for every candidate item: (batch, num_items).
-        scores = user_embeddings[user_index] @ item_embeddings_t
-
-        # Mask items already seen by each user before ranking.
-        for row, user_id in enumerate(batch_users):
-            seen = history.get(user_id)
-            if seen:
-                seen_index = torch.as_tensor(
-                    sorted({int(item) for item in seen}),
-                    dtype=torch.long,
-                    device=run_device,
-                )
-                scores[row, seen_index] = float("-inf")
-
-        topk_indices = torch.topk(scores, k=top_k, dim=1).indices.cpu().tolist()
-
-        for row, user_id in enumerate(batch_users):
-            ranked = topk_indices[row]
-            target_items = targets[user_id]
-            total_recall += recall_at_k(ranked, target_items, top_k)
-            total_ndcg += ndcg_at_k(ranked, target_items, top_k)
-            n_evaluated += 1
 
     if was_training:
         model.train()
-
-    return {
-        "recall": total_recall / n_evaluated,
-        "ndcg": total_ndcg / n_evaluated,
-        "k": int(k),
-        "n_users": int(n_evaluated),
-    }
+    return metrics
 
 
 # ---------------------------------------------------------------------------

@@ -143,11 +143,27 @@ class BPRSampler:
         self,
         batch_size: int,
         rng: Optional[np.random.Generator] = None,
+        samples_per_user: int = 1,
     ) -> Iterator[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
-        """Yield ``(users, positives, negatives)`` mini-batches for one epoch."""
+        """Yield ``(users, positives, negatives)`` mini-batches for one epoch.
+
+        With ``samples_per_user > 1`` the epoch performs that many passes over
+        the training users (each pass reshuffles users and resamples the
+        positive and negative items), so the epoch contains
+        ``samples_per_user * num_train_users`` training triples. The default
+        ``1`` reproduces the original one-triple-per-user schedule.
+        """
         if batch_size < 1:
             raise ValueError("batch_size must be >= 1")
-        users, positives, negatives = self.sample_epoch(rng)
+        if samples_per_user < 1:
+            raise ValueError("samples_per_user must be >= 1")
+        if samples_per_user == 1:
+            users, positives, negatives = self.sample_epoch(rng)
+        else:
+            parts = [self.sample_epoch(rng) for _ in range(samples_per_user)]
+            users = np.concatenate([part[0] for part in parts])
+            positives = np.concatenate([part[1] for part in parts])
+            negatives = np.concatenate([part[2] for part in parts])
         for start in range(0, users.size, batch_size):
             stop = start + batch_size
             yield users[start:stop], positives[start:stop], negatives[start:stop]

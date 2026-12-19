@@ -1,0 +1,4 @@
+epoch,train_loss,valid_recall,valid_ndcg,epoch_time_sec
+1,0.688495,nan,nan,0.098
+2,0.675421,nan,nan,0.065
+3,0.647819,0.435000,0.150494,0.126

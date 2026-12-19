@@ -53,6 +53,28 @@ def test_propagation_matches_manual_computation():
     assert torch.allclose(final, expected, atol=1e-6)
 
 
+def test_propagation_gradient_matches_stacked_mean():
+    # ``propagate`` accumulates the layer sum incrementally (no stacked
+    # (num_nodes, K + 1, d) intermediate); forward and backward must still
+    # equal the stacked-mean formulation.
+    torch.manual_seed(0)
+    model = _model(n_layers=3)
+    _fixed_embeddings(model)
+    target = torch.randn(model.num_nodes, model.embedding_dim)
+
+    ((model.propagate(ADJ) - target) ** 2).sum().backward()
+    incremental_grad = model.embedding.weight.grad.clone()
+
+    model.zero_grad()
+    layers = [model.embedding.weight]
+    for _ in range(3):
+        layers.append(torch.sparse.mm(ADJ, layers[-1]))
+    expected = torch.stack(layers, dim=1).mean(dim=1)
+    ((expected - target) ** 2).sum().backward()
+
+    assert torch.allclose(incremental_grad, model.embedding.weight.grad, atol=1e-5)
+
+
 def test_uniform_layer_combination():
     model = _model(n_layers=1)
     e0 = _fixed_embeddings(model)

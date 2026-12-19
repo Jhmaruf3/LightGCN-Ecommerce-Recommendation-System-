@@ -73,6 +73,17 @@ class Config:
     batch_size: int = 2048
     epochs: int = 100
     early_stopping_patience: Optional[int] = None
+    # Number of (positive, negative) pairs sampled per training user per
+    # epoch (the shared BPR trainer; 1 reproduces the original schedule).
+    samples_per_user: int = 1
+
+    # -- Baseline hyperparameters (experimental comparison) -----------------
+    # NGCF only.
+    ngcf_dropout: float = 0.1
+    ngcf_alpha: float = 0.2
+    # ItemKNN only.
+    knn_k_neighbors: int = 100
+    knn_similarity: str = "cosine"
 
     # -- Evaluation ---------------------------------------------------------
     top_k: int = 20
@@ -104,6 +115,16 @@ class Config:
             raise ValueError("epochs must be >= 1")
         if self.early_stopping_patience is not None and self.early_stopping_patience < 1:
             raise ValueError("early_stopping_patience must be >= 1 or None")
+        if self.samples_per_user < 1:
+            raise ValueError("samples_per_user must be >= 1")
+        if not 0.0 <= self.ngcf_dropout < 1.0:
+            raise ValueError("ngcf_dropout must be in [0, 1)")
+        if self.ngcf_alpha < 0:
+            raise ValueError("ngcf_alpha must be >= 0")
+        if self.knn_k_neighbors < 1:
+            raise ValueError("knn_k_neighbors must be >= 1")
+        if self.knn_similarity != "cosine":
+            raise ValueError("knn_similarity must be 'cosine'")
         if self.top_k < 1:
             raise ValueError("top_k must be >= 1")
         if self.device.split(":")[0] not in _VALID_DEVICES:

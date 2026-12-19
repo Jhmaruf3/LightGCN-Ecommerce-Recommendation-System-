@@ -1,4 +1,4 @@
-# LightGCN E-Commerce Recommendation Engine (Milestone 1)
+# LightGCN E-Commerce Recommendation Engine (Milestones 1–2)
 
 Offline implementation of **LightGCN** ("LightGCN: Simplifying and Powering Graph
 Convolution Network for Recommendation", He et al., SIGIR 2020) for the
@@ -12,6 +12,14 @@ data preprocessing, graph construction, LightGCN training, evaluation, plotting
 and top-N recommendation. It intentionally contains **no** database, web
 framework, authentication, frontend, admin dashboard, external AI API or
 deployment. Those belong to later milestones and build on this engine.
+
+**Milestone 2 scope (30–45 % of the thesis): experimental comparison stage.**
+MF-BPR, ItemKNN and NGCF are added as baselines next to LightGCN, all on the
+same processed Amazon-Book splits with one shared full-ranking evaluator,
+validation-only hyperparameter tuning and a final test-only comparison table,
+figures and CSVs (Section 9). Full details of the algorithms, the fair
+protocol, the tuning results and the limitations are in
+[`experiments/README.md`](experiments/README.md).
 
 ---
 
@@ -37,7 +45,17 @@ LightGCN-Ecommerce/
 │   ├── train.py                     # Training loop, validation each epoch, best checkpoint, early stopping
 │   ├── recommend.py                 # Top-N recommendations for a user (history excluded, ids mapped back)
 │   ├── visualization.py             # Loss / validation curves + hyperparameter comparison plots
-│   └── sample_data.py               # Synthetic latent-cluster sample dataset generator (NOT real data)
+│   ├── sample_data.py               # Synthetic latent-cluster sample dataset generator (NOT real data)
+│   ├── baselines/                   # Milestone 2 comparison algorithms (same splits, same evaluator)
+│   │   ├── common.py                # build_adjacency / build_model / final_embeddings for all models
+│   │   ├── mf_bpr.py                # MF-BPR: matrix factorization + pairwise BPR loss
+│   │   ├── ngcf.py                  # NGCF (Wang et al., 2019): W1/W2, LeakyReLU, dropout, L2 norm, concat
+│   │   ├── item_knn.py              # ItemKNN: block-wise item-item cosine top-K (training data only)
+│   │   └── trainer.py               # Shared BPR trainer for LightGCN, MF-BPR and NGCF
+│   └── evaluation/                  # Shared full-ranking evaluation protocol
+│       ├── metrics.py               # recall_at_k / ndcg_at_k (single metric implementation)
+│       ├── evaluator.py             # evaluate_ranking: full ranking, history masking, batching
+│       └── checkpoint_eval.py       # evaluate_algorithm_checkpoint: valid/test eval of any saved model
 ├── scripts/
 │   └── generate_sample_dataset.py   # CLI wrapper around recommendation.sample_data
 ├── dataset/
@@ -53,10 +71,14 @@ LightGCN-Ecommerce/
 │   │   └── sample/                  # Processed sample dataset
 ├── saved_models/                    # Checkpoints: <experiment>_best.pt
 ├── experiments/
+│   ├── README.md                    # Milestone 2 documentation: algorithms, protocol, tuning, results
+│   ├── tune_models.py               # Validation-only hyperparameter tuning -> best_configs.json
+│   ├── run_comparison.py            # Final training + valid/test evaluation of all four algorithms
 │   ├── configs/default.json         # Hyperparameter JSON (mirrors Config defaults)
-│   ├── results/                     # History CSVs, test/valid result CSVs, config snapshots
-│   └── figures/                     # Training curves and comparison plots (PNG)
-└── tests/                           # pytest suite (89 tests, uses the small sample dataset)
+│   ├── results/                     # tuning_results.csv, best_configs.json, comparison_results.csv,
+│   │                                #   comparison_table.md, per-model history/config/result CSVs, logs/, tuning/
+│   └── figures/                     # Training curves and comparison plots (PNG); tuning/ for tuning curves
+└── tests/                           # pytest suite (118 tests, uses the small sample dataset)
 ```
 
 Every script derives its paths from the project root (`recommendation/config.py`),
@@ -260,6 +282,11 @@ embeddings.
   `<experiment>_valid_results.csv`) with experiment, split, k, recall, ndcg,
   n_users, checkpoint, epoch, dimensions and timestamp.
 
+> **Milestone 2:** the same protocol is now factored into the shared package
+> `recommendation/evaluation/` (`evaluate_ranking`, `recall_at_k`, `ndcg_at_k`);
+> `recommendation/evaluate.py` delegates to it, and MF-BPR, ItemKNN and NGCF
+> are evaluated through exactly the same code path (Section 9).
+
 ---
 
 ## 6. Command line usage
@@ -418,25 +445,123 @@ Outputs of a real training run:
 * after `evaluate`: `experiments/results/lightgcn_test_results.csv` (and
   `lightgcn_valid_results.csv` for `--split valid`).
 
-> Note: no **full** real-data training has been run in this milestone yet.
-> The real pipeline was verified end-to-end with a temporary 1-epoch smoke run
-> (default 64-dim, 3 layers, batch 2048): epoch time 291 s, train_loss 0.6916,
-> valid Recall@20 0.0003, valid NDCG@20 0.0002; `evaluate --split test` over
-> 52,639 test users and `recommend --user 0` (original id `A3GT2VY34AXBOJ`)
-> also ran correctly on that checkpoint. The temporary smoke artifacts were
-> removed afterwards so a real training run starts from a clean slate.
-> Real-data test numbers will be reported once the full training is run — no
-> results are invented.
+> Note (Milestone 1 status): no **full** real-data training had been run yet
+> in Milestone 1. The real pipeline was verified end-to-end with a temporary
+> 1-epoch smoke run (default 64-dim, 3 layers, batch 2048): epoch time 291 s,
+> train_loss 0.6916, valid Recall@20 0.0003, valid NDCG@20 0.0002;
+> `evaluate --split test` over 52,639 test users and `recommend --user 0`
+> (original id `A3GT2VY34AXBOJ`) also ran correctly on that checkpoint. The
+> temporary smoke artifacts were removed afterwards so a real training run
+> starts from a clean slate. Real-data comparison numbers are reported in
+> Section 9 (Milestone 2) — no results are invented.
+
+> **Milestone 2 update:** real Amazon-Book experiments are now run through
+> `experiments/tune_models.py` + `experiments/run_comparison.py` (all four
+> algorithms, CPU-sized budgets, batch 32,768 for the graph models). The
+> verified real-data results are reported in Section 9.
 
 ---
 
-## 9. Tests
+## 9. Experimental comparison results (Milestone 2, real Amazon-Book)
+
+All four algorithms were tuned on the validation split
+(`experiments/tune_models.py`) and then trained / evaluated once on the test
+split (`experiments/run_comparison.py`) with the same shared full-ranking
+evaluator. Protocol details, implementation notes, tuning tables, figure
+list, OOM history and the honest reading of the numbers:
+[`experiments/README.md`](experiments/README.md) §5–§6. Every number below is
+an actual output recorded in `experiments/results/comparison_results.csv` and
+`comparison_table.md` (nothing hand-filled).
+
+### 9.1 Test-split comparison table (final evaluation)
+
+Full ranking over all 91,599 items, known history masked (train ∪ valid),
+52,639 test users, K = 20:
+
+| Algorithm | Recall@20 | NDCG@20 |
+| --- | --- | --- |
+| LightGCN | 0.0109 | 0.0084 |
+| MF-BPR | 0.0005 | 0.0004 |
+| NGCF | 0.0179 | 0.0136 |
+| ItemKNN | 0.0667 | 0.0557 |
+
+Validation split (used for hyperparameter and checkpoint selection; all
+52,643 users), Recall@20 / NDCG@20: LightGCN 0.0219 / 0.0123, MF-BPR
+0.0008 / 0.0004, NGCF 0.0449 / 0.0244, ItemKNN 0.1812 / 0.1213.
+
+### 9.2 Selected configurations and final runs
+
+| Algorithm | Selected hyperparameters | Epochs | Best epoch | Test Recall@20 | Test NDCG@20 |
+| --- | --- | --- | --- | --- | --- |
+| LightGCN | `embedding_dim = 128`, `n_layers = 3` | 20 | 16 | 0.010884 | 0.008422 |
+| MF-BPR | `embedding_dim = 128` | 20 | 20 | 0.000454 | 0.000396 |
+| NGCF | `embedding_dim = 64`, `n_layers = 3`, `ngcf_dropout = 0.1` | 15 | 15 | 0.017852 | 0.013643 |
+| ItemKNN | `knn_k_neighbors = 20` (cosine) | — | — | 0.066687 | 0.055689 |
+
+Shared: Adam `lr = 0.001`, `weight_decay = 1e-4` (L2 on layer-0 embeddings),
+`samples_per_user = 4`, batch 32,768 (graph models) / 8,192 (MF-BPR),
+`eval_batch_size = 256`, seed 42, `top_k = 20`. ItemKNN: cosine item-item
+similarity from training interactions only, K = 20.
+
+### 9.3 Results files, figures and checkpoints
+
+* `experiments/results/comparison_results.csv` — one row per algorithm (test +
+  validation metrics, best epoch, hyperparameters, status, paths) and
+  `comparison_table.md` — the table above + validation table.
+* `experiments/results/tuning_results.csv` (13 candidates, all `ok`) and
+  `best_configs.json` — validation-only tuning (`test_split_used: false`).
+* Per-model `experiments/results/<model>_{history.csv,config.json,valid_results.csv,test_results.csv}`;
+  console logs in `experiments/results/logs/`.
+* Figures (`experiments/figures/`): `comparison_recall_at_20.png`,
+  `comparison_ndcg_at_20.png`, `comparison_training_loss.png`,
+  `comparison_validation_recall.png`, `comparison_validation_ndcg.png` plus
+  per-model `lightgcn_*`, `mf_bpr_*`, `ngcf_*` curves.
+* Checkpoints: `saved_models/{lightgcn,mf_bpr,ngcf,item_knn}_best.pt`.
+* Reproduce: `python experiments/tune_models.py` then
+  `python experiments/run_comparison.py` (or `--skip-train` to re-evaluate the
+  saved checkpoints); full instructions in `experiments/README.md` §4.
+
+### 9.4 Honest reading and limitations
+
+* **Within this CPU-feasible protocol LightGCN does not outperform the
+  baselines**: ItemKNN 0.0667 > NGCF 0.0179 > LightGCN 0.0109 > MF-BPR 0.0005
+  test Recall@20 (same order on validation). This is reported as measured.
+* The embedding models are far from converged: 20 / 20 / 15 epochs are only
+  140 / 520 / 105 optimizer steps at `lr = 0.001` (tuning used even shorter
+  horizons, 4 / 12 / 4 epochs, and small grids: embedding dim for
+  LightGCN/MF-BPR, 3 `(dim, layers)` pairs for NGCF, `K` for ItemKNN; NGCF
+  dim 128, lr and L2 were not searched; single seed). LightGCN's validation
+  Recall@20 peaks at epoch 16 and then plateaus while its training loss keeps
+  falling; MF-BPR and NGCF select their last epoch (still improving). These
+  numbers characterise the four algorithms **under this budget**, not at
+  convergence — reproducing the original papers' numbers needs GPU-scale
+  training.
+* NGCF learning much faster than LightGCN in this short regime is a model
+  property (per-layer `W1/W2` transforms, nonlinearity, L2-normalised
+  concatenated embeddings), not a data leak — all four algorithms share the
+  same training-only graphs / similarities, sampler, loss, evaluator, masking
+  and splits (`tests/test_comparison_leakage.py`,
+  `tests/test_evaluator_shared.py`, `tests/test_baselines.py`).
+* **OOM history:** the first final comparison run failed with CPU OOM for
+  LightGCN (epoch 7) and NGCF (epoch 2) on the ~7 GB RAM machine and recorded
+  them as `status = error` rows (no fabricated scores). Both were fixed with
+  mathematically identical memory-lean implementations — incremental layer
+  mean in `LightGCN.propagate` (peak working set ~1.28 GB → ~956 MB) and a
+  layer-wise batch gather via `NGCF.propagate_layers()` in the trainer
+  (~1,187 MB → ~873 MB; NGCF also uses per-layer gradient checkpointing) —
+  and re-run in fresh processes to `status = ok` (logs
+  `real_comparison_lightgcn.log`, `real_comparison_ngcf.log`; details in
+  `experiments/README.md` §6.4).
+
+---
+
+## 10. Tests
 
 ```bash
 python -m pytest            # or: python -m pytest -q
 ```
 
-The suite (89 tests, ~16 s on CPU) uses a tiny on-the-fly synthetic dataset
+The suite (118 tests, ~35 s on CPU) uses a tiny on-the-fly synthetic dataset
 (30 users × 24 items) and covers:
 
 * **Configuration** — defaults, validation of invalid values, JSON round-trip,
@@ -470,10 +595,27 @@ The suite (89 tests, ~16 s on CPU) uses a tiny on-the-fly synthetic dataset
   recommendation excludes history and maps original ids.
 * **CLI** — in-process end-to-end `preprocess → train → evaluate → recommend →
   compare`, `--sample` switching, `--config` precedence, error handling.
+* **Baselines (Milestone 2)** — MF-BPR scores/embeddings, NGCF layer update
+  (W1/W2, LeakyReLU, dropout, L2 norm, concatenation) and adjacency with
+  self-loops vs. LightGCN's loop-free adjacency, ItemKNN brute-force cosine
+  top-K match, `truncate(k)` consistency, ItemKNN similarity invariance to
+  validation/test interactions (no leakage), adjacency built from training
+  interactions only.
+* **Shared evaluator** — `evaluate_ranking` equals the legacy LightGCN
+  evaluator, controlled-score masking test, batching/users/argument
+  validation, checkpoint evaluation for all four model types and mismatch
+  rejection, test evaluation masks train **and** valid history.
+* **Comparison leakage / fairness** — sampler never draws interactable items
+  as negatives, training loss trajectories are independent of the
+  validation/test splits (LightGCN, MF-BPR, NGCF), validation checkpoint
+  evaluation is independent of the test split, end-to-end
+  `tune_models.main` → `run_comparison.main` on the sample dataset
+  (files, rows, figures, table, `--skip-train` reproducibility), and failed
+  algorithms are reported as errors with no fabricated score.
 
 ---
 
-## 10. Key implementation decisions (for the thesis / defense)
+## 11. Key implementation decisions (for the thesis / defense)
 
 1. **One shared embedding table** of size `(num_users + num_items) × d`
    exactly as in LightGCN; user node `u` is row `u`, item node `i` is row
@@ -506,17 +648,44 @@ The suite (89 tests, ~16 s on CPU) uses a tiny on-the-fly synthetic dataset
    (`dataset/sample`, `dataset/processed/sample`) and experiment name
    (`sample_lightgcn`), and is only used with the explicit `--sample` flag. The
    engine never silently replaces real data with synthetic data.
+10. **One evaluation code path for all algorithms (Milestone 2)**: the shared
+    `recommendation.evaluation.evaluate_ranking` is used for validation and
+    test of LightGCN, MF-BPR, ItemKNN and NGCF; the legacy
+    `recommendation.evaluate` of Milestone 1 delegates to the same metric
+    functions (tested to produce identical numbers). Test is evaluated once
+    from the saved best checkpoint.
+11. **Shared BPR recipe for the trainable models**: LightGCN, MF-BPR and NGCF
+    use the same sampler, loss, optimizer settings and validation-driven
+    checkpoint selection (`baselines/trainer.py`); only the model (how final
+    embeddings are produced) differs. Per-user sampling budget is identical
+    (4 triples/user/epoch), so no model sees more training signal per epoch.
+12. **NGCF gradient checkpointing** (`torch.utils.checkpoint`,
+    `use_reentrant=False`): per-layer activation recomputation in backward
+    makes the NGCF full-graph propagation fit in ~7 GB RAM on CPU; dropout RNG
+    state is preserved so model outputs are unchanged.
+13. **Memory-lean full-graph propagation (final comparison runs):**
+    LightGCN's layer mean is accumulated incrementally (the
+    `(num_nodes, K + 1, d)` stacked tensor is never materialised), and NGCF's
+    training gathers only the batch rows of each layer from
+    `NGCF.propagate_layers()` instead of building the full concatenated
+    embedding. Both are mathematically identical to the direct formulation
+    (gradient-equivalence tests) and were required for the final LightGCN /
+    NGCF runs to fit in ~7 GB RAM (`experiments/README.md` §6.4).
 
 ---
 
-## 11. Limitations and next steps (later milestones)
+## 12. Limitations and next steps (later milestones)
 
-* Full hyperparameter study on the real Amazon-Book dataset (embedding dim,
-  layers, learning rate, regularization, early stopping) and the resulting
-  figures/tables for the thesis.
-* Baseline models on the same processed split: ItemKNN, MF-BPR, NGCF — the
-  processed files, sampler, loss and evaluation code are shared/reusable.
+* **Experimental comparison (Milestone 2) limitations** — short CPU epoch
+  budgets (tuning 4/12/4 epochs, final 20/20/15), small grids (only embedding
+  dim for LightGCN/MF-BPR, 3 `(dim, layers)` pairs for NGCF, `K` for ItemKNN),
+  fixed lr 0.001 / L2 1e-4, single seed, NGCF `embedding_dim = 128` not
+  searched. Under this budget LightGCN does not beat the baselines (test
+  Recall@20: ItemKNN 0.0667 > NGCF 0.0179 > LightGCN 0.0109 > MF-BPR 0.0005,
+  Section 9.4). Consequences and the honest reading of the numbers are
+  documented in Section 9 and in `experiments/README.md`.
+* A full hyperparameter study on the real Amazon-Book dataset (learning rate,
+  regularization, more layers, early stopping, multiple seeds) on GPU remains
+  future work; the scripts already accept `--grid`, `--device cuda`, `--seed`.
 * Later milestones: persistence (database), API/backend, frontend UI, admin
-  dashboard and deployment (out of scope for Milestone 1).
-#   L i g h t G C N - E c o m m e r c e - R e c o m m e n d a t i o n - S y s t e m -  
- 
+  dashboard and deployment (out of scope for Milestones 1–2).

@@ -131,6 +131,57 @@ def plot_training_curves(
     return paths
 
 
+def plot_bar_comparison(
+    labels: Sequence[str],
+    values: Sequence[float],
+    *,
+    title: str,
+    ylabel: str,
+    output_path: Path,
+    colors: Optional[Sequence[str]] = None,
+    xlabel: str = "Algorithm",
+) -> Path:
+    """Bar chart comparing one metric across algorithms (value labels on top)."""
+    if len(labels) != len(values):
+        raise ValueError("labels and values must have the same length")
+    if not labels:
+        raise ValueError("labels must contain at least one entry")
+    if colors is not None and len(colors) != len(labels):
+        raise ValueError("colors must have the same length as labels")
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(7.5, 4.5))
+    positions = list(range(len(labels)))
+    bars = ax.bar(
+        positions,
+        [float(v) for v in values],
+        width=0.6,
+        color=list(colors) if colors is not None else "#1f77b4",
+    )
+    ax.set_xticks(positions)
+    ax.set_xticklabels(list(labels))
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.grid(axis="y", alpha=0.3)
+    top = max(float(v) for v in values)
+    for bar, value in zip(bars, values):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2.0,
+            float(value),
+            f"{float(value):.4f}",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+        )
+    ax.set_ylim(0, (top if top > 0 else 1.0) * 1.18)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150)
+    plt.close(fig)
+    return output_path
+
+
 def _read_history_csv(path: Union[str, Path]) -> List[Dict[str, float]]:
     rows: List[Dict[str, float]] = []
     with Path(path).open("r", encoding="utf-8", newline="") as handle:
